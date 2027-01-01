@@ -29,7 +29,7 @@ if (!mongoUri) {
   process.exit(1);
 }
 
-const bot = new NTB(token, { polling: true });
+const bot = new NTB(token, { polling: false });
 let db;
 let stateCol;
 
@@ -538,11 +538,25 @@ app.get('/download-vault-file', async (req, res) => {
 
 app.get('/', (req, res) => res.send('Bot Status: MongoDB Secure Vault Active'));
 
-initMongo()
-  .then(() => {
-    app.listen(process.env.PORT || 10000, () => console.log('Server started'));
-  })
-  .catch((err) => {
-    console.error('MongoDB init failed', err);
+async function startApplication() {
+  try {
+    // MongoDB must be ready before Telegram starts receiving updates.
+    await initMongo();
+
+    app.listen(process.env.PORT || 10000, () => {
+      console.log('Server started');
+    });
+
+    bot.on('polling_error', (err) => {
+      console.error('Telegram polling error:', err.message);
+    });
+
+    await bot.startPolling();
+    console.log('Telegram polling started');
+  } catch (err) {
+    console.error('Application startup failed:', err);
     process.exit(1);
-  });
+  }
+}
+
+startApplication();
